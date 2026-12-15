@@ -28,12 +28,15 @@ This integration provides the following entity types:
 | **Select** | Activate SecuritySpy schedule presets (master arm/disarm across all cameras) |
 | **Sensor** | Recording mode status and detected object type per camera |
 | **Button** | PTZ controls for cameras with pan/tilt/zoom (untested) |
+| **Event** | Humans, vehicles and animals that arrive or depart, per camera |
 
 **Note on live streams:** When using HTTPS, RTSP video streams won't work because RTSP is a separate protocol that uses the HTTP port. Use snapshot mode (JPEG refresh) instead, which works reliably over both HTTP and HTTPS. When using HTTP with RTSP, audio is not available in Home Assistant.
 
 **Note on snapshot aspect ratio:** by default snapshots are stretched to fill the dashboard card, which is what this integration has always done. For a camera you'd rather see at its true shape — a 4:3 or portrait camera in a 16:9 card, say — turn on that camera's *Fit Snapshots* switch (under Configuration on the device page). Wide dual-sensor cameras usually read better left as they are, filling the card rather than letterboxed into a strip.
 
 **Note on PTZ buttons:** SecuritySpy reports PTZ capability from the camera's driver profile, so fixed Reolink, Dahua or ONVIF cameras can get PTZ buttons. For such a camera, tick *Disable PTZ* in SecuritySpy under Settings > Cameras > Device (advanced options), then reload the integration; its buttons are removed automatically.
+
+**Note on arrival and departure events:** each camera has an *Object* event entity (e.g. `event.driveway_object`). It fires `human_arrived`, `vehicle_arrived`, `animal_arrived` or the matching `_departed` type when SecuritySpy triggers on an *arrives* or *departs* trigger. Add these triggers to the camera in SecuritySpy under Settings > Cameras > Motion Capture or Actions. The integration gets the event only while that mode is armed. If both modes report the same arrival, the event fires once.
 
 ## Prerequisites
 
@@ -114,6 +117,23 @@ action:
       entity_id: camera.outdoor
     data:
       filename: /config/www/camera_outdoor.jpg
+```
+
+### Turn On a Light When a Vehicle Arrives
+
+```yaml
+alias: Driveway light on vehicle arrival
+triggers:
+  - trigger: state
+    entity_id: event.driveway_object
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'vehicle_arrived' }}"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.driveway
 ```
 
 ### Download Video Recording After Motion

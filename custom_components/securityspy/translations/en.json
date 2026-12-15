@@ -45,5 +45,23 @@
                 }
             }
         }
+    },
+    "entity": {
+        "event": {
+            "object": {
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "human_arrived": "Human arrived",
+                            "human_departed": "Human departed",
+                            "vehicle_arrived": "Vehicle arrived",
+                            "vehicle_departed": "Vehicle departed",
+                            "animal_arrived": "Animal arrived",
+                            "animal_departed": "Animal departed"
+                        }
+                    }
+                }
+            }
+        }
     }
 }
