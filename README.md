@@ -107,7 +107,7 @@ trigger:
   - platform: state
     entity_id: binary_sensor.motion_outdoor
     attribute: event_object
-    to: human
+    to: Human
 action:
   - action: camera.snapshot
     target:

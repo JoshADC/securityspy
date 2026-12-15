@@ -42,7 +42,37 @@ PROCESSED_EVENT_EMPTY = {
     "event_score_animal": 0,
 }
 
-REASON_CODES = {"128": "Human", "256": "Vehicle", "512": "Animal"}
+# Movement bits of a trigger reason, from the SecuritySpy web server spec. A
+# reason can carry several bits; 512 is a HomeKit trigger, not an animal.
+OBJECT_REASON_BITS = ((128, "Human"), (256, "Vehicle"), (1024, "Animal"))
+
+
+def event_object_from_reason(reason) -> str:
+    """Name the moving object in a trigger reason, or "None"."""
+    try:
+        code = int(reason)
+    except (TypeError, ValueError):
+        return "None"
+    for bit, name in OBJECT_REASON_BITS:
+        if code & bit:
+            return name
+    return "None"
+
+
+def top_classify_reason(human, vehicle, animal):
+    """Return the reason code of the single highest CLASSIFY score, or None.
+
+    The scores arrive as text, which sorts "7" above "61"; compare numbers.
+    """
+    scores = {}
+    for code, score in (("128", human), ("256", vehicle), ("1024", animal)):
+        try:
+            scores[code] = int(score)
+        except (TypeError, ValueError):
+            scores[code] = 0
+    best = max(scores.values())
+    winners = [code for code, score in scores.items() if score == best]
+    return winners[0] if len(winners) == 1 else None
 
 
 def process_camera(server_id, server_credential, camera, include_events):
@@ -262,9 +292,7 @@ def process_event(event):
             (float(end) / 1000) - (float(start) / 1000), EVENT_LENGTH_PRECISION
         )
 
-    event_object = (
-        "None" if event_reason not in REASON_CODES else REASON_CODES.get(event_reason)
-    )
+    event_object = event_object_from_reason(event_reason)
 
     processed_event = {
         "event_on": False,
