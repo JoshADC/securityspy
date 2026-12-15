@@ -44,6 +44,28 @@ PROCESSED_EVENT_EMPTY = {
 
 REASON_CODES = {"128": "Human", "256": "Vehicle", "512": "Animal"}
 
+# Trigger reason bits for the "arrives" and "departs" triggers, from the
+# SecuritySpy 6 web server spec. Lower bits are other reasons (motion, human
+# movement, audio, ...).
+OBJECT_EVENT_REASONS = {
+    1 << 11: "human_arrived",
+    1 << 12: "human_departed",
+    1 << 13: "vehicle_arrived",
+    1 << 14: "vehicle_departed",
+    1 << 15: "animal_arrived",
+    1 << 16: "animal_departed",
+}
+OBJECT_EVENT_TYPES = list(OBJECT_EVENT_REASONS.values())
+
+
+def object_events_from_reason(reason) -> list[str]:
+    """Return the arrival and departure event types set in a trigger reason."""
+    try:
+        code = int(reason)
+    except (TypeError, ValueError):
+        return []
+    return [name for bit, name in OBJECT_EVENT_REASONS.items() if code & bit]
+
 
 def process_camera(server_id, server_credential, camera, include_events):
     """Process the camera json."""
