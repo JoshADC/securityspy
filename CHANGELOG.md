@@ -8,13 +8,16 @@
 
 ## Version 1.4.5
 
-Release date: unreleased
+Release date: `2026-12-22`
 
 ### Changes
 
 - `FIXED`: **Wrong detected object** — the *Detected Object* sensor and the motion sensor's `event_object` attribute could name the wrong object. The classification scores were compared as text, so a human score of 7 beat a vehicle score of 61. Trigger reasons with more than one bit (e.g. human and animal movement together) gave `None`, animal movement gave `None`, and a HomeKit trigger gave `Animal`. The scores are now compared as numbers and each movement bit is read on its own. The score values themselves do not change.
 - `FIXED`: **Scores from a different camera** — the integration kept one set of scores and one detected object for all cameras. Thus a camera that reported motion could show the last classification from a different camera. Now each camera has its own scores and detected object.
 - `FIXED`: **Animal score** — motion and trigger updates did not send the animal score, so the *Animal Score* sensor changed to 0 until the next classification. When the motion stopped, the old animal score stayed. Now the animal score stays with the other scores, and all scores go to 0 when the motion stops.
+- `FIXED`: **Deprecation warning on Home Assistant 2026.12** (#14) — Home Assistant logged a warning at startup about how cameras are linked to the NVR, and that link would have stopped working in 2027.12. It is now set the new way. Upgrading changes nothing: cameras stay under the NVR as before.
+
+  Thanks to @jpettitt for the detected object and score fixes, @phnxash for the deprecation fix, and @nedeveritt for the report.
 
 ## Version 1.4.4
 
