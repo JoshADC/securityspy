@@ -29,12 +29,21 @@ from .secspy_data import (
     camera_update_from_ws_frames,
     event_from_ws_frames,
     process_camera,
+    top_classify_reason,
 )
 
 DEFAULT_SNAPSHOT_WIDTH = 1920
 DEFAULT_SNAPSHOT_HEIGHT = 1080
 
 _LOGGER = logging.getLogger(__name__)
+
+# Event fields of a camera that has no classification yet.
+EMPTY_DETECTION = {
+    "reason": None,
+    "event_score_human": 0,
+    "event_score_vehicle": 0,
+    "event_score_animal": 0,
+}
 
 
 def fit_snapshot_size(
@@ -127,10 +136,9 @@ class SecSpyServer:
         self._ws_subscriptions = []
         self._is_first_update = True
         self._signal_stop = False
-        self.global_event_score_human = 0
-        self.global_event_score_vehicle = 0
-        self.global_event_score_animal = 0
-        self.global_event_object = None
+        # Newest classification per camera, so that one camera's lines do not
+        # change what another camera shows.
+        self._detections = {}
 
     @property
     def devices(self):
@@ -635,14 +643,13 @@ class SecSpyServer:
                 }
 
             if action_key == "TRIGGER_M":
-                self.global_event_object = action_array[4]
+                detection = self._detection(action_array[2])
+                detection["reason"] = action_array[4]
                 data_json = {
                     "type": "motion",
                     "start": action_array[0],
                     "camera": action_array[2],
-                    "reason": self.global_event_object,
-                    "event_score_human": self.global_event_score_human,
-                    "event_score_vehicle": self.global_event_score_vehicle,
+                    **detection,
                     "isMotionDetected": True,
                     "isOnline": True,
                 }
@@ -657,9 +664,7 @@ class SecSpyServer:
                     "type": "motion",
                     "start": action_array[0],
                     "camera": action_array[2],
-                    "reason": self.global_event_object,
-                    "event_score_human": self.global_event_score_human,
-                    "event_score_vehicle": self.global_event_score_vehicle,
+                    **self._detection(action_array[2]),
                     "isMotionDetected": True,
                     "isOnline": True,
                 }
@@ -670,17 +675,14 @@ class SecSpyServer:
                 }
 
             if action_key == "MOTION_END":
-                self.global_event_score_human = 0
-                self.global_event_score_vehicle = 0
-                self.global_event_object = None
+                self._detections.pop(action_array[2], None)
                 data_json = {
                     "type": "motion",
                     "end": action_array[0],
                     "camera": action_array[2],
                     "isMotionDetected": False,
-                    "reason": self.global_event_object,
-                    "event_score_human": self.global_event_score_human,
-                    "event_score_vehicle": self.global_event_score_vehicle,
+                    # All of them: this update merges into the stored event.
+                    **EMPTY_DETECTION,
                     "isOnline": True,
                 }
                 action_json = {
@@ -692,52 +694,27 @@ class SecSpyServer:
             if action_key == "CLASSIFY":
                 # Format: 20220828102950 69 0 CLASSIFY HUMAN 2 VEHICLE 1 ANIMAL 0
                 _LOGGER.debug("CLASSIFY: %s", action_array)
+                detection = self._detection(action_array[2])
                 # Need to put this is, as animal reuires SS V5.5
                 try:
-                    self.global_event_score_human = action_array[5]
-                    self.global_event_score_vehicle = action_array[7]
-                    self.global_event_score_animal = action_array[9]
-                    self.global_event_object = None
+                    detection["event_score_human"] = action_array[5]
+                    detection["event_score_vehicle"] = action_array[7]
+                    detection["event_score_animal"] = action_array[9]
                 except Exception:
-                    self.global_event_score_animal = 0
+                    detection["event_score_animal"] = 0
                 finally:
                     # Set the Event Object to the highest score
-                    if (self.global_event_score_human > self.global_event_score_vehicle) and (self.global_event_score_human > self.global_event_score_animal):
-                        self.global_event_object = "128"
-                    if (self.global_event_score_vehicle > self.global_event_score_human) and (self.global_event_score_vehicle > self.global_event_score_animal):
-                        self.global_event_object = "256"
-                    if (self.global_event_score_animal > self.global_event_score_human) and (self.global_event_score_animal > self.global_event_score_vehicle):
-                        self.global_event_object = "512"
-
-                # if len(action_array) > 6:
-                #     self.global_event_score_human = action_array[5]
-                #     self.global_event_score_vehicle = action_array[7]
-                #     if self.global_event_score_human > self.global_event_score_vehicle:
-                #         self.global_event_object = "128"
-                #     else:
-                #         self.global_event_object = "256"
-                # else:
-                #     if "HUMAN" or "VEHICLE" or "ANIMAL" not in action_array:
-                #         self.global_event_object = None
-                #         self.global_event_score_human = 0
-                #         self.global_event_score_vehicle = 0
-                #     else:
-                #         self.global_event_object = "128"
-                #         self.global_event_score_human = action_array[5]
-                #         self.global_event_score_vehicle = 0
-                #         if "HUMAN" not in action_array:
-                #             self.global_event_object = "256"
-                #             self.global_event_score_human = 0
-                #             self.global_event_score_vehicle = action_array[5]
+                    detection["reason"] = top_classify_reason(
+                        detection["event_score_human"],
+                        detection["event_score_vehicle"],
+                        detection["event_score_animal"],
+                    )
 
                 data_json = {
                     "type": "motion",
                     "start": action_array[0],
                     "camera": action_array[2],
-                    "reason": self.global_event_object,
-                    "event_score_human": self.global_event_score_human,
-                    "event_score_vehicle": self.global_event_score_vehicle,
-                    "event_score_animal": self.global_event_score_animal,
+                    **detection,
                     "isOnline": True,
                 }
                 action_json = {
@@ -750,6 +727,10 @@ class SecSpyServer:
             return
 
         raise ValueError(f"Unexpected model key: {model_key}")
+
+    def _detection(self, camera_id):
+        """Return the newest classification of a camera, as event fields."""
+        return self._detections.setdefault(camera_id, dict(EMPTY_DETECTION))
 
     def _process_camera_ws_message(self, action_json, data_json):
         """Process a decoded camera websocket message."""
