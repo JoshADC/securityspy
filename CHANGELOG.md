@@ -6,6 +6,12 @@
 
 ---
 
+## Unreleased
+
+### Changes
+
+- `FIXED`: **Score sensors could not be graphed** — the *Human Score*, *Vehicle Score* and *Animal Score* sensors reported their value as text, with no unit and no state class, so Home Assistant showed their history as a state timeline instead of a line graph and kept no long-term statistics. They now report a whole number in `%` with the `measurement` state class. The values themselves do not change. A score that cannot be read as a number shows as *unknown*.
+
 ## Version 1.4.5
 
 Release date: `2026-12-22`

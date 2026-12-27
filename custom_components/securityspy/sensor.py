@@ -8,7 +8,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
+from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -63,6 +65,8 @@ SENSOR_ENTITIES: tuple[SecuritySpyEntityDescription, ...] = (
         name="Human Score",
         icon="mdi:account",
         device_type=DEVICE_CLASS_SCORE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
         entity_registry_enabled_default=False,
     ),
     SecuritySpyEntityDescription(
@@ -70,6 +74,8 @@ SENSOR_ENTITIES: tuple[SecuritySpyEntityDescription, ...] = (
         name="Vehicle Score",
         icon="mdi:car",
         device_type=DEVICE_CLASS_SCORE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
         entity_registry_enabled_default=False,
     ),
     SecuritySpyEntityDescription(
@@ -77,6 +83,8 @@ SENSOR_ENTITIES: tuple[SecuritySpyEntityDescription, ...] = (
         name="Animal Score",
         icon="mdi:paw",
         device_type=DEVICE_CLASS_SCORE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
         entity_registry_enabled_default=False,
     ),
 )
@@ -134,6 +142,10 @@ class SecuritySpySensor(SecuritySpyEntity, SensorEntity):
         self._description = description
         self._attr_name = f"{self._device_data['name']} {self._description.name}"
         self._attr_icon = self._description.icon
+        self._attr_state_class = self._description.state_class
+        self._attr_native_unit_of_measurement = (
+            self._description.native_unit_of_measurement
+        )
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
@@ -153,7 +165,11 @@ class SecuritySpySensor(SecuritySpyEntity, SensorEntity):
                 "vehicle_score": ATTR_EVENT_SCORE_VEHICLE,
                 "animal_score": ATTR_EVENT_SCORE_ANIMAL,
             }.get(self._description.key)
-            return self._device_data.get(score_key, 0)
+            # SecuritySpy sends the scores as text; a measurement must be numeric.
+            try:
+                return int(self._device_data.get(score_key, 0))
+            except (TypeError, ValueError):
+                return None
         return None
 
     @property
