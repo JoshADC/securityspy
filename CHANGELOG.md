@@ -8,12 +8,14 @@
 
 ## Version 1.5.0
 
-Release date: unreleased
+Release date: `2026-12-29`
 
 ### Changes
 
 - `NEW`: **Arrival and departure events** — each camera has an *Object* event entity that fires when SecuritySpy reports a human, vehicle or animal that arrives or departs. Use it to start automations when, for example, a car arrives in the driveway. SecuritySpy sends these events only for cameras with an *arrives* or *departs* trigger in Motion Capture or Actions; if both modes report the same arrival, the event fires once. Upgrading changes no existing entity.
 - `FIXED`: **Score sensors could not be graphed** — the *Human Score*, *Vehicle Score* and *Animal Score* sensors reported their value as text, with no unit and no state class, so Home Assistant showed their history as a state timeline instead of a line graph and kept no long-term statistics. They now report a whole number in `%` with the `measurement` state class. The values themselves do not change. A score that cannot be read as a number shows as *unknown*.
+
+  Thanks to @jpettitt for the arrival and departure events, and @nzrutman for the score graphs.
 
 ## Version 1.4.5
 
