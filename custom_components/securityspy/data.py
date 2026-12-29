@@ -24,7 +24,9 @@ class SecuritySpyData:
         self._secspyserver = secspyserver
         self.data = {}
         self._subscriptions = {}
+        self._object_event_subscriptions = {}
         self._unsub_websocket = None
+        self._unsub_object_events = None
         self._unsub_interval = None
         self.last_update_success = False
 
@@ -32,6 +34,9 @@ class SecuritySpyData:
         """Subscribe and do the refresh."""
         self._unsub_websocket = self._secspyserver.subscribe_websocket(
             self._async_process_updates
+        )
+        self._unsub_object_events = self._secspyserver.subscribe_object_events(
+            self._async_process_object_event
         )
         await self.async_refresh()
         self._unsub_interval = async_track_time_interval(
@@ -46,6 +51,9 @@ class SecuritySpyData:
         if self._unsub_websocket:
             self._unsub_websocket()
             self._unsub_websocket = None
+        if self._unsub_object_events:
+            self._unsub_object_events()
+            self._unsub_object_events = None
         await self._secspyserver.async_disconnect_ws()
 
     async def async_refresh(self, *_, force_camera_update=False):
@@ -95,3 +103,23 @@ class SecuritySpyData:
 
         for update_callback in self._subscriptions[device_id]:
             update_callback()
+
+    @callback
+    def _async_process_object_event(self, device_id, event_type):
+        """Pass an arrival or departure to the camera's subscribers."""
+        for event_callback in list(self._object_event_subscriptions.get(device_id, ())):
+            event_callback(event_type)
+
+    @callback
+    def async_subscribe_object_events(self, device_id, event_callback):
+        """Add a subscriber for a camera's arrivals and departures."""
+        self._object_event_subscriptions.setdefault(device_id, []).append(event_callback)
+
+        def _unsubscribe():
+            callbacks = self._object_event_subscriptions.get(device_id, [])
+            if event_callback in callbacks:
+                callbacks.remove(event_callback)
+            if not callbacks:
+                self._object_event_subscriptions.pop(device_id, None)
+
+        return _unsubscribe

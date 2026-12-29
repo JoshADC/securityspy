@@ -90,5 +90,6 @@ SECURITYSPY_PLATFORMS = [
     "button",
     "select",
     "number",
+    "event",
 ]
 

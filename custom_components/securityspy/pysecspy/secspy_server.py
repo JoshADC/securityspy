@@ -4,6 +4,7 @@ import json as pjson
 import logging
 import time
 from base64 import b64encode
+from datetime import datetime
 
 import aiohttp
 import xmltodict
@@ -13,11 +14,13 @@ from .const import (
     CAMERA_MESSAGES,
     DEVICE_UPDATE_INTERVAL_SECONDS,
     EVENT_MESSAGES,
+    OBJECT_EVENT_MERGE_SECONDS,
     RECORDING_TYPE_ACTION,
     RECORDING_TYPE_CONTINUOUS,
     RECORDING_TYPE_MOTION,
     SERVER_ID,
     SERVER_NAME,
+    TRIGGER_MESSAGES,
     WEBSOCKET_CHECK_INTERVAL_SECONDS,
 )
 from .errors import RequestError
@@ -28,6 +31,7 @@ from .secspy_data import (
     camera_event_from_ws_frames,
     camera_update_from_ws_frames,
     event_from_ws_frames,
+    object_events_from_reason,
     process_camera,
     top_classify_reason,
 )
@@ -134,6 +138,8 @@ class SecSpyServer:
         self.ws_connection = None
         self.ws_task = None
         self._ws_subscriptions = []
+        self._object_event_subscriptions = []
+        self._last_object_events = {}
         self._is_first_update = True
         self._signal_stop = False
         # Newest classification per camera, so that one camera's lines do not
@@ -557,6 +563,45 @@ class SecSpyServer:
         self._ws_subscriptions.append(ws_callback)
         return _unsub_ws_callback
 
+    def subscribe_object_events(self, object_callback):
+        """Subscribe to arrival and departure events.
+
+        The callback gets the camera number and the event type. Returns a
+        callback that will unsubscribe.
+        """
+
+        def _unsub_object_callback():
+            self._object_event_subscriptions.remove(object_callback)
+
+        self._object_event_subscriptions.append(object_callback)
+        return _unsub_object_callback
+
+    def _fire_object_events(self, camera_id, trigger, time_stamp, reason):
+        """Send the arrivals and departures in a trigger reason to subscribers.
+
+        An event the other trigger mode already sent for this camera moments ago
+        is the same arrival, so it is not sent again. Repeats from one mode are
+        always sent.
+        """
+        try:
+            when = datetime.strptime(time_stamp, "%Y%m%d%H%M%S").timestamp()
+        except ValueError:
+            when = None
+        for event_type in object_events_from_reason(reason):
+            key = (camera_id, event_type)
+            last = self._last_object_events.get(key)
+            if (
+                when is not None
+                and last is not None
+                and last[0] != trigger
+                and last[1] is not None
+                and 0 <= when - last[1] <= OBJECT_EVENT_MERGE_SECONDS
+            ):
+                continue
+            self._last_object_events[key] = (trigger, when)
+            for subscriber in self._object_event_subscriptions:
+                subscriber(camera_id, event_type)
+
     def _process_ws_message(self, msg):
         """Process websocket messages."""
 
@@ -565,6 +610,10 @@ class SecSpyServer:
 
         action_array = msg.split(" ")
         action_key = action_array[3]
+        if action_key in TRIGGER_MESSAGES and len(action_array) > 4:
+            self._fire_object_events(
+                action_array[2], action_key, action_array[0], action_array[4]
+            )
         model_key = None
         if action_key in CAMERA_MESSAGES:
             model_key = "camera"

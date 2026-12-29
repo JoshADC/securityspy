@@ -6,6 +6,14 @@
 
 ---
 
+## Version 1.5.0
+
+Release date: unreleased
+
+### Changes
+
+- `NEW`: **Arrival and departure events** — each camera has an *Object* event entity that fires when SecuritySpy reports a human, vehicle or animal that arrives or departs. Use it to start automations when, for example, a car arrives in the driveway. SecuritySpy sends these events only for cameras with an *arrives* or *departs* trigger in Motion Capture or Actions; if both modes report the same arrival, the event fires once. Upgrading changes no existing entity.
+
 ## Version 1.4.5
 
 Release date: `2026-12-22`
