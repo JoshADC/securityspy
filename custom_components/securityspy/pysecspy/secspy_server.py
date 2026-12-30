@@ -23,7 +23,14 @@ from .const import (
     TRIGGER_MESSAGES,
     WEBSOCKET_CHECK_INTERVAL_SECONDS,
 )
-from .errors import RequestError
+from .errors import CaptureNotFound, InvalidCredentials, RequestError
+from .secspy_captures import (
+    CAPLIST_ALL_MOVIES,
+    GETFILE,
+    GETPREVIEW,
+    CapturedFile,
+    capture_path,
+)
 from .secspy_data import (
     PROCESSED_EVENT_EMPTY,
     SecspyDeviceStateMachine,
@@ -346,6 +353,105 @@ class SecSpyServer:
                 f"Fetching Video Recording failed: {response.status} - Reason: {response.reason}"
             )
         return await response.read()
+
+    @property
+    def _auth_header(self) -> dict[str, str]:
+        # A header, not the auth= parameter, keeps the credentials out of URLs
+        # that aiohttp and the proxy views may log.
+        return {"Authorization": f"Basic {self._token}"}
+
+    @staticmethod
+    def _raise_for_capture_status(response: aiohttp.ClientResponse, what: str) -> None:
+        # SecuritySpy answers a request it can't authorise with a redirect to its
+        # login page, so redirects are not followed and count as a login failure.
+        if 300 <= response.status < 400 or response.status in (401, 403):
+            raise InvalidCredentials(f"{what}: not authorised ({response.status})")
+        if response.status == 404:
+            raise CaptureNotFound(f"{what}: not found")
+        raise RequestError(f"{what} failed: {response.status} {response.reason}")
+
+    async def get_capture_list(
+        self,
+        camera_ids: list[str],
+        start_date: str,
+        end_date: str | None = None,
+        file_filter: int = CAPLIST_ALL_MOVIES,
+    ) -> list[CapturedFile]:
+        """Return the captured files of the cameras, newest first.
+
+        Dates are YYYY-MM-DD in the server's time zone; without end_date only
+        start_date is listed. The server stops at about 10,000 files.
+        """
+        params = {
+            "cams": ",".join(camera_ids),
+            "startDate": start_date,
+            "filter": str(file_filter),
+        }
+        if end_date is not None:
+            params["endDate"] = end_date
+        async with self.req.get(
+            f"{self._base_url}/caplist",
+            params=params,
+            headers=self._auth_header,
+            ssl=self._ssl_context,
+            allow_redirects=False,
+        ) as response:
+            # Without a login, caplist sends the login page with status 200.
+            if response.status == 200 and response.content_type != "application/json":
+                raise InvalidCredentials("Listing captured files: not authorised")
+            if response.status != 200:
+                self._raise_for_capture_status(response, "Listing captured files")
+            return [CapturedFile.from_caplist(item) for item in await response.json()]
+
+    async def get_capture_preview(
+        self, camera_id: str, date: str, name: str, archive: bool = False
+    ) -> bytes:
+        """Return the JPEG preview of a captured movie."""
+        async with self.req.get(
+            f"{self._base_url}/{capture_path(GETPREVIEW, camera_id, date, name)}",
+            params={"archive": str(int(archive))},
+            headers=self._auth_header,
+            ssl=self._ssl_context,
+            allow_redirects=False,
+        ) as response:
+            if response.status != 200:
+                self._raise_for_capture_status(response, "Fetching preview")
+            return await response.read()
+
+    async def open_capture_file(
+        self,
+        camera_id: str,
+        date: str,
+        name: str,
+        archive: bool = False,
+        range_header: str | None = None,
+        session_id: str | None = None,
+    ) -> aiohttp.ClientResponse:
+        """Start the download of a captured movie.
+
+        Returns the response with status 200, 206 or 416 (range not
+        satisfiable); the caller reads it and must release it.
+        """
+        params = {"archive": str(int(archive))}
+        if session_id:
+            params["session-id"] = session_id
+        headers = self._auth_header
+        if range_header:
+            headers["Range"] = range_header
+        response = await self.req.get(
+            f"{self._base_url}/{capture_path(GETFILE, camera_id, date, name)}",
+            params=params,
+            headers=headers,
+            ssl=self._ssl_context,
+            allow_redirects=False,
+            # An hour of continuous capture is several GB: no total timeout,
+            # only one for a stalled connection.
+            timeout=aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=60),
+        )
+        if response.status not in (200, 206, 416):
+            response.release()
+            self._raise_for_capture_status(response, "Fetching movie")
+        return response
 
     async def set_arm_mode(self, camera_id: str, mode: str, enabled: bool) -> bool:
         """Set the camera arming mode.

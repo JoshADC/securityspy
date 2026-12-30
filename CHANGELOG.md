@@ -6,6 +6,14 @@
 
 ---
 
+## Version 1.6.0
+
+Release date: unreleased
+
+### Changes
+
+- `NEW`: **Recordings in the media browser** — the *Media* panel has a *SecuritySpy* source. Select a camera and a day to see the motion clips of that day, each with a thumbnail. Folders show the clips in which SecuritySpy found humans, vehicles or animals, and the continuous recordings (one file for each hour). The video plays at full resolution through Home Assistant, so your browser must play the video format of the camera, for example HEVC. Upgrading changes no existing entity.
+
 ## Version 1.5.0
 
 Release date: `2026-12-29`
