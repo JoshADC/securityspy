@@ -42,6 +42,11 @@ from .const import (
     FIT_SNAPSHOTS,
 )
 from .data import SecuritySpyData
+from .card import (
+    async_forward_closed_clips,
+    async_setup_card,
+    async_warn_on_time_zone,
+)
 from .views import async_register_views
 
 _LOGGER = logging.getLogger(__name__)
@@ -126,6 +131,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     }
 
     async_register_views(hass)
+    async_warn_on_time_zone(server_info)
+    await async_setup_card(hass)
+    entry.async_on_unload(
+        async_forward_closed_clips(hass, entry.entry_id, securityspyserver)
+    )
 
     nvr_device = await _async_get_or_create_nvr_device_in_registry(
         hass, entry, server_info

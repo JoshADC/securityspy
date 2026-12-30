@@ -93,6 +93,14 @@ def _as_int(value) -> int:
         return 0
 
 
+def _int_or_none(value) -> int | None:
+    """Parse a systemInfo number where 0 is a real value, so unknown is None."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 class SecSpyServer:
     """Updates device states and attributes."""
 
@@ -140,6 +148,7 @@ class SecSpyServer:
         self.last_update_id = None
 
         self.req = session
+        self._file_subscriptions = []
         self.headers = None
         self.ws_session = None
         self.ws_connection = None
@@ -268,6 +277,9 @@ class SecSpyServer:
             "schedule_presets": presets,
             "server_port": self._port,
             "use_ssl": self._use_ssl,
+            # Seconds from UTC now. caplist gives local times, so this shows
+            # whether the server's time zone matches Home Assistant's.
+            "utc_offset": _int_or_none(nvr.get("seconds-from-gmt")),
         }
 
     async def get_unique_id(self) -> None:
@@ -656,6 +668,19 @@ class SecSpyServer:
                 await self.ws_session.close()
                 self.ws_session = None
 
+    def subscribe_file_events(self, file_callback):
+        """Subscribe to movie files that the server closes.
+
+        The callback gets the camera number and the file's path on the server.
+        Returns a callback that will unsubscribe.
+        """
+
+        def _unsub_file_callback():
+            self._file_subscriptions.remove(file_callback)
+
+        self._file_subscriptions.append(file_callback)
+        return _unsub_file_callback
+
     def subscribe_websocket(self, ws_callback):
         """Subscribe to websocket events.
 
@@ -725,6 +750,12 @@ class SecSpyServer:
             model_key = "camera"
         if action_key in EVENT_MESSAGES:
             model_key = "event"
+        if action_key == "FILE" and len(action_array) > 4:
+            # The path can contain spaces.
+            path = msg.split(" ", 4)[4]
+            for subscriber in self._file_subscriptions:
+                subscriber(action_array[2], path)
+            return
 
         if model_key not in ("event", "camera"):
             return

@@ -1,0 +1,56 @@
+name: "Card"
+
+on:
+  push:
+    branches:
+      - "master"
+    paths:
+      - "card/**"
+      - "custom_components/securityspy/frontend/**"
+      - ".github/workflows/card.yml"
+  pull_request:
+    branches:
+      - "master"
+    paths:
+      - "card/**"
+      - "custom_components/securityspy/frontend/**"
+      - ".github/workflows/card.yml"
+
+jobs:
+  card:
+    name: "Test and build the events card"
+    runs-on: "ubuntu-latest"
+    defaults:
+      run:
+        working-directory: "card"
+    steps:
+        - name: "Checkout the repository"
+          uses: "actions/checkout@v4.1.2"
+
+        - name: "Set up Node.js"
+          uses: "actions/setup-node@v4"
+          with:
+            node-version-file: "card/.nvmrc"
+            cache: "npm"
+            cache-dependency-path: "card/package-lock.json"
+
+        - name: "Install the packages"
+          run: npm ci
+
+        - name: "Lint"
+          run: npm run lint
+
+        - name: "Type check"
+          run: npm run typecheck
+
+        - name: "Test"
+          run: npm test
+
+        - name: "Build"
+          run: npm run build
+
+        # HACS installs the committed file, so it must be the build of the source.
+        - name: "Check that the committed card is up to date"
+          run: |
+            git status --porcelain -- ../custom_components/securityspy/frontend
+            test -z "$(git status --porcelain -- ../custom_components/securityspy/frontend)"
