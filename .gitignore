@@ -31,3 +31,10 @@ custom_components/securityspy/securityspy_events.py
 custom_components/securityspy/securityspy_server_async.py
 custom_components/securityspy/securityspy_server.py
 support_files/cap_list.xml
+
+# Events card toolchain (card/): installed packages and generated reports.
+# The built card in custom_components/securityspy/frontend/ is tracked.
+card/node_modules/
+card/coverage/
+card/.stryker-tmp/
+card/reports/

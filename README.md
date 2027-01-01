@@ -38,10 +38,14 @@ This integration provides the following entity types:
 
 **Note on arrival and departure events:** each camera has an *Object* event entity (e.g. `event.driveway_object`). It fires `human_arrived`, `vehicle_arrived`, `animal_arrived` or the matching `_departed` type when SecuritySpy triggers on an *arrives* or *departs* trigger. Add these triggers to the camera in SecuritySpy under Settings > Cameras > Motion Capture or Actions. The integration gets the event only while that mode is armed. If both modes report the same arrival, the event fires once.
 
+**Note on recordings:** the *Media* panel in Home Assistant has a *SecuritySpy* source. Select a camera and a day to see the motion clips of that day, each with a thumbnail. Folders show the clips in which SecuritySpy found humans, vehicles or animals, and the continuous recordings (one file for each hour). The list goes back one year, or to the oldest recording that SecuritySpy keeps. SecuritySpy lists a maximum of approximately 10,000 files, so the list is shorter for a camera with more files than that. Home Assistant gets the video from SecuritySpy, so you do not need access to SecuritySpy from outside your network. The video plays at full resolution, so your browser must play the video format of the camera (many cameras use HEVC). All Home Assistant users can see the recordings.
+
+**Events card (experimental):** the integration adds a dashboard card that shows the motion clips of all cameras in one list, with a player and a live view. You do not need to install it. See [Events card](docs/events-card.md) for its options. The card can change in a later version.
+
 ## Prerequisites
 
 1. **Enable the Web Server** in SecuritySpy: Settings > Web. Note the port number (default 8000). SSL is now supported.
-2. **Add a Web Server User** with *Administrator* privileges, or at minimum *Get Live Video and Images* and *Arm and Disarm, set schedules* privileges.
+2. **Add a Web Server User** with *Administrator* privileges, or at minimum *Get Live Video and Images* and *Arm and Disarm, set schedules* privileges. The recordings and the events card also need access to captured footage.
 3. SecuritySpy version **5.3.4 or newer** is required.
 
 ## Installation
@@ -57,7 +61,7 @@ This integration provides the following entity types:
 
 ### Manual Installation
 
-Copy the `custom_components/securityspy` folder (including the `pysecspy` and `translations` subdirectories) into your Home Assistant `/config/custom_components/` directory and restart.
+Copy the `custom_components/securityspy` folder (including the `frontend`, `pysecspy` and `translations` subdirectories) into your Home Assistant `/config/custom_components/` directory and restart.
 
 ## Configuration
 

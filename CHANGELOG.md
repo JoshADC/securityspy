@@ -6,6 +6,15 @@
 
 ---
 
+## Version 1.6.0
+
+Release date: unreleased
+
+### Changes
+
+- `NEW`: **Recordings in the media browser** — the *Media* panel has a *SecuritySpy* source. Select a camera and a day to see the motion clips of that day, each with a thumbnail. Folders show the clips in which SecuritySpy found humans, vehicles or animals, and the continuous recordings (one file for each hour). The video plays at full resolution through Home Assistant, so your browser must play the video format of the camera, for example HEVC. Upgrading changes no existing entity.
+- `NEW`: **Events card (experimental)** — a dashboard card that shows the motion clips of all cameras in one list, with a player and a live view. Filter the list by time span, by camera and by humans, vehicles, animals or motion only. New clips come into it a few seconds after SecuritySpy closes their file. The live view can change to the camera that detected motion last. The integration adds the card, so you do not need to install it. It is experimental: its options and its appearance can change in a later version. See [docs/events-card.md](docs/events-card.md). Upgrading changes no existing entity or dashboard.
+
 ## Version 1.5.0
 
 Release date: `2026-12-29`

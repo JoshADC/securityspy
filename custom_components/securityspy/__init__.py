@@ -42,6 +42,12 @@ from .const import (
     FIT_SNAPSHOTS,
 )
 from .data import SecuritySpyData
+from .card import (
+    async_forward_closed_clips,
+    async_setup_card,
+    async_warn_on_time_zone,
+)
+from .views import async_register_views
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -110,6 +116,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "secspy_data": secspy_data,
         "nvr": securityspyserver,
         "server_info": server_info,
+        # From the camera names now, which the entities' unique IDs are made of.
+        "camera_slugs": {
+            camera_id: slugify_camera_name(camera["name"])
+            for camera_id, camera in secspy_data.data.items()
+        },
         "update_listener": update_listener,
         "disable_stream": entry.options.get(CONF_DISABLE_RTSP, False),
         # Slugs of cameras whose "Fit Snapshots" switch is on. Seeded here,
@@ -118,6 +129,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # asking for that image's shape for the rest of the page session.
         "fit_snapshots": _async_restored_fit_slugs(hass, entry, server_info),
     }
+
+    async_register_views(hass)
+    async_warn_on_time_zone(server_info)
+    await async_setup_card(hass)
+    entry.async_on_unload(
+        async_forward_closed_clips(hass, entry.entry_id, securityspyserver)
+    )
 
     nvr_device = await _async_get_or_create_nvr_device_in_registry(
         hass, entry, server_info

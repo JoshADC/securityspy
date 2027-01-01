@@ -15,3 +15,7 @@ class RequestError(SecuritySpyError):
 
 class ResultError(SecuritySpyError):
     """Define an error related to the result returned from a request."""
+
+
+class CaptureNotFound(RequestError):
+    """Define an error for a captured file the server does not have."""
